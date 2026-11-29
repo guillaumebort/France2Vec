@@ -1,0 +1,18 @@
+[workspace]
+members = ["crates/address"]
+resolver = "3"
+
+[package]
+name = "france2vec"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+burn = { version = "0.22.1", features = ["flex"] }
+
+[features]
+vulkan = ["burn/vulkan"]
+
+[[example]]
+name = "gpu_check"
+required-features = ["vulkan"]
