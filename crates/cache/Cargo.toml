@@ -1,0 +1,8 @@
+[package]
+name = "france2vec-cache"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+tempfile = "3"
+ureq = { version = "3", default-features = false, features = ["rustls"] }

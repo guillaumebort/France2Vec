@@ -1,41 +1,43 @@
 # France2Vec
 
-France2Vec is a collection of small models for exploring France through open data. Each model answers a question about a place and doubles as a Rust learning project. The goal is to train locally with Burn, try each task from a CLI, and make inference small enough to run in a browser. For browser experiments, the download budget includes weights, lookup indexes, and any geographic data needed at inference time.
+France2Vec is a Rust learning project. It uses French open data to train small models locally with Burn. The first model turns French addresses into vectors.
 
-## First experiment · address autocomplete
+The longer-term goal is to run the models in a browser with a TypeScript/React package and playground. The browser download must include the model weights, any search index and the geographic data needed to run the model.
 
-Given a partial address, return up to five matching records. The [address library](crates/address/src/lib.rs) implements a case-insensitive prefix scan. Its [CLI](crates/address/src/main.rs) reads one full address label per line from standard input and prints matches in input order. Try it with this illustrative catalogue:
+## French address embeddings
 
-```sh
-printf '%s\n' '12 rue de la République, Ville A' '12 rue du Port, Ville B' |
-  cargo run --quiet -p france2vec-address -- '12 rue de la'
-```
+The address encoder turns text into a vector of 48 numbers, called an **embedding**. It uses short groups of characters (character n-grams), with extra features for the house number and postcode. Training teaches the encoder to give a partial address and its full spelling similar vectors.
 
-The result is `12 rue de la République, Ville A`. This baseline runs locally with no trained weights or downloads at inference time.
+One use is address correction. The CLI encodes a typed query and compares its vector with stored address vectors from the **Base Adresse Nationale (BAN)**. It returns up to five BAN addresses, ranked by cosine similarity.
 
-The first dataset milestone is a dated extract of the Base Adresse Nationale for one département. Preserve each address ID alongside its display label so that two identically named streets in different communes remain distinguishable. Build a prefix index, then compare it with a small autoregressive transformer that learns to complete partial addresses. Resolve suggestions against the catalogue so users can select a known address. Measure how often the intended record appears in the first five suggestions, latency per keystroke, and total download size. [Base Adresse Nationale](https://adresse.data.gouv.fr/)
-
-## Model collection
-
-These are proposed experiments. The address prefix baseline is the first runnable application.
-
-| Model | Input → output | Architecture to explore |
-| --- | --- | --- |
-| `france2vec/address` | Typed prefix → ranked address completions | Autoregressive transformer |
-| `france2vec/geocode` | Full address text → estimated coordinates | Text encoder with a regression head |
-| `france2vec/places` | A cell and its surroundings → a vector for finding similar neighbourhoods | Contrastive encoder |
-| `france2vec/estate` | Property attributes and local context → estimated sale price | Spatial transformer, evaluated against a tabular baseline |
-| `france2vec/vision` | Aerial image patch → land-cover class | Vision transformer |
-| `france2vec/territory` | A patch of cells with some measurements hidden → estimates of those measurements | Masked autoencoder |
-
-For the spatial experiments, start with one département on INSEE’s aligned 200 m grid. Combine building footprints and roads from IGN, population and housing from INSEE, and satellite-derived land cover from Theia. Keep source dates and flags for missing or imputed measurements. Reserve entire areas for evaluation so overlapping patches stay together. The same grid can serve several models, while the address projects use individual address records. [IGN BD TOPO](https://geoservices.ign.fr/bdtopo) · [INSEE gridded data](https://www.insee.fr/fr/statistiques/8735162?sommaire=8735243) · [Theia land cover](https://www.theia-land.fr/blog/product/carte-doccupation-des-sols-de-la-france-metropolitaine/)
-
-## Workspace
-
-The [root package](Cargo.toml) contains the Burn starter and [RTX 5090 Vulkan check](examples/gpu_check.rs). The [address crate](crates/address/Cargo.toml) keeps autocomplete independent of terminal I/O so a future browser wrapper can call the same library. As more experiments arrive, shared dataset readers and inference code can move into their own crates. A TypeScript/React package and playground are planned for trying the models in a browser.
+Run these commands from the repository root. You need Rust, Cargo, `just` and the Protocol Buffers compiler (`protoc`). Run `just --list` to see the available recipes. Omit `--departement` to use all real départements. The example uses fixture `101`, which contains 500 Paris addresses, 25 from each arrondissement.
 
 ```sh
-cargo run -p france2vec
-cargo run --example gpu_check --features vulkan
-cargo test --workspace
+just train-address --departement 101
+just search-address --departement 101 '17 rue de prov 75009'
+just evaluate-address --departement 101
 ```
+
+Training saves the encoder and stores the address vectors in LanceDB. For the query above, look for `17 Rue de Provence 75009 Paris 9e Arrondissement` in the results. Evaluation reports where the expected address ranks for up to 20 repeatable queries. The address guide explains how the encoder works, how to train it and how to read the scores. [Address guide](crates/address/README.md)
+
+## Planned experiments
+
+| Model | Input | Output | Model to try |
+| --- | --- | --- | --- |
+| `france2vec/geocode` | Full address | Coordinates | Text encoder with a regression head |
+| `france2vec/places` | A grid cell and nearby cells | A vector for finding similar neighbourhoods | Contrastive encoder |
+| `france2vec/estate` | Property details and local data | Estimated sale price | Spatial transformer, compared with a model trained on tabular data |
+| `france2vec/vision` | Aerial image patch | Land-cover class | Vision transformer |
+| `france2vec/territory` | A group of cells with some measurements hidden | Estimates for the hidden values | Masked autoencoder |
+
+The spatial experiments will start with one département on the INSEE 200 m grid. The grid will combine IGN buildings and roads, INSEE population and housing, and Theia land cover. Several models can use the same grid. [IGN BD TOPO](https://geoservices.ign.fr/bdtopo) · [INSEE gridded data](https://www.insee.fr/fr/statistiques/8735162?sommaire=8735243) · [Theia land cover](https://www.theia-land.fr/blog/product/carte-doccupation-des-sols-de-la-france-metropolitaine/)
+
+Keep the source date for each measurement. Mark missing values and values estimated to fill gaps. Reserve whole areas for evaluation so overlapping patches stay in the same split.
+
+## Workspace checks
+
+| Command | What it checks |
+| --- | --- |
+| `cargo run -p france2vec` | The Burn CPU example adds 1, 2 and 3. It prints `Burn tensor sum: 6`. |
+| `cargo run --example gpu_check --features vulkan` | The Vulkan example checks for an RTX 5090 and computes the sum of squares. It prints the adapter name and a result of 14. |
+| `cargo test --workspace` | Runs the tests for all workspace crates. |

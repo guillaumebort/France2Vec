@@ -2,6 +2,25 @@
 name = "france2vec-address"
 version = "0.1.0"
 edition = "2024"
+default-run = "search-address"
 
 [dependencies]
+burn = { version = "0.22.1", features = ["flex", "store"] }
+anstream = "1"
 clap = { version = "4", features = ["derive"] }
+lancedb = "0.42.1"
+futures = "0.3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+sha2 = "0.10"
+csv = "1"
+fastrand = "2"
+flate2 = "1"
+france2vec-cache = { path = "../cache" }
+icu_normalizer = "2"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+tempfile = "3"
+indicatif = "0.18"
+
+[features]
+vulkan = ["burn/vulkan"]

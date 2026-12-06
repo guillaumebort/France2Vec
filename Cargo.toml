@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/address"]
+members = ["crates/address", "crates/cache"]
 resolver = "3"
 
 [package]
@@ -8,6 +8,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+clap = { version = "4", features = ["derive"] }
 burn = { version = "0.22.1", features = ["flex"] }
 
 [features]

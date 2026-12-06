@@ -1,6 +1,12 @@
 use burn::{prelude::*, tensor::DeviceKind};
+use clap::Parser;
+
+/// Check the RTX 5090 Vulkan adapter with a sum of squares.
+#[derive(Parser)]
+struct Cli {}
 
 fn main() {
+    Cli::parse();
     let device = Device::vulkan(DeviceKind::DiscreteGpu(0));
     let adapter = device.identity().expect("Vulkan adapter identity");
     println!("Burn Vulkan adapter: {}", adapter.name);
